@@ -249,9 +249,13 @@ window.onYouTubeIframeAPIReady=()=>{yt=new YT.Player("yt",{width:200,height:200,
     onStateChange:e=>{if(e.data===YT.PlayerState.PLAYING){clearTimeout(timer);clearTimeout(fb)}
       if(e.data===YT.PlayerState.ENDED){yt.seekTo(START,true);yt.playVideo()}},
     onError:()=>{ytState="fail";if(on)synth()}}})};
-const tag=document.createElement("script");tag.src="https://www.youtube.com/iframe_api";tag.onerror=()=>{ytState="fail"};document.head.appendChild(tag);
+/* Trong app Zalo/Facebook trên iPhone, YouTube tự bật toàn màn hình → dùng file nhac.mp3 thay thế */
+const inApp=/Zalo|FBAN|FBAV|Instagram|Line\//i.test(navigator.userAgent)&&/iPhone|iPad|iPod/i.test(navigator.userAgent);
+const mp3=new Audio("nhac.mp3");mp3.loop=true;let mp3Ok=true;mp3.onerror=()=>{mp3Ok=false};
+if(inApp){ytState="mp3"}else{const tag=document.createElement("script");tag.src="https://www.youtube.com/iframe_api";tag.onerror=()=>{ytState="fail"};document.head.appendChild(tag)}
 const setMusic=x=>{on=x;$("music").classList.toggle("on",on);clearTimeout(timer);clearTimeout(fb);
   if(ytState==="ok"){on?ytPlay():yt.pauseVideo();return}
+  if(ytState==="mp3"){if(on){if(mp3Ok)mp3.play().catch(()=>synth());else synth()}else mp3.pause();return}
   if(ytState==="loading"){if(on)fb=setTimeout(()=>{if(ytState!=="ok")synth()},6000);return}
   synth()};
 $("music").onclick=()=>setMusic(!on);
