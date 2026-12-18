@@ -27,7 +27,7 @@ section{max-width:620px;margin:0 auto;padding:44px 20px}
 #cover{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:24px;background:radial-gradient(120% 80% at 50% 10%,#c2161f,var(--deep));transition:opacity .8s,visibility .8s}
 #cover.gone{opacity:0;visibility:hidden}
 .env{width:min(340px,86vw);aspect-ratio:3/4;position:relative;border-radius:14px;background:linear-gradient(160deg,#b8141d,#7c0b12);box-shadow:0 30px 60px #0007,inset 0 0 0 2px var(--gold);display:grid;place-items:center;text-align:center;padding:28px}
-.env::before{content:"";position:absolute;inset:10px;border:1px solid #f3c55288;border-radius:8px}
+.env::before{pointer-events:none;content:"";position:absolute;inset:10px;border:1px solid #f3c55288;border-radius:8px}
 .seal{width:96px;height:96px;border-radius:50%;background:radial-gradient(circle at 35% 30%,var(--gold2),var(--gold) 60%,#b98a22);display:grid;place-items:center;color:var(--deep);font:800 34px "Playfair Display",serif;box-shadow:0 6px 16px #0006;margin:0 auto 18px;animation:pulse 2.4s infinite}
 @keyframes pulse{50%{transform:scale(1.06)}}
 .env small{display:block;letter-spacing:.02em;color:var(--gold2)}
