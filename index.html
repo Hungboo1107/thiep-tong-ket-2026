@@ -201,7 +201,7 @@ form .btn.solid{width:100%}
     <button class="btn" type="button" id="edit">Sửa phản hồi</button>
   </div>
   <form id="f">
-    <label>Mã nhân viên<input type="text" id="code" autocomplete="off" placeholder="VD: 123456 (khách mời để trống)"></label>
+    <label>Mã số (nếu có)<input type="text" id="code" autocomplete="off" placeholder="VD: 123456 (khách mời để trống)"></label>
     <label>Họ và tên<input type="text" id="name" required placeholder="Nguyễn Văn A"></label>
     <label>Đơn vị / Khu vực<input type="text" id="unit" placeholder="VD: ASM Bình Dương"></label>
     <div class="radio">
@@ -294,7 +294,7 @@ const showDone=d=>{
   const yes=d.go!=="no";
   $("dTitle").textContent=yes?"Anh/Chị đã xác nhận rồi":"Cảm ơn Anh/Chị đã phản hồi";
   $("dSee").textContent=yes?"Hẹn gặp Anh/Chị tại Hidden Resort lúc 17:00 ngày 07.01.2027.":"Rất tiếc vì Anh/Chị không thể tham dự. Nếu thay đổi kế hoạch, Anh/Chị bấm Sửa phản hồi.";
-  const rows=[["Nhân viên",(d.name||"")+(d.code?" ("+d.code+")":"")],["Tham dự",yes?"Có tham dự":"Không tham dự"]];
+  const rows=[["Anh/Chị",(d.name||"")+(d.code?" ("+d.code+")":"")],["Tham dự",yes?"Có tham dự":"Không tham dự"]];
   if(!yes&&d.reason)rows.push(["Lý do",d.reason]);
   const dl=$("dDet");dl.textContent="";
   rows.forEach(([k,v],i)=>{const w=document.createElement("div"),t=document.createElement("dt"),dd=document.createElement("dd");t.textContent=k;dd.textContent=v;if(i===1&&yes)dd.className="y";w.append(t,dd);dl.appendChild(w)});
