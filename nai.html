@@ -65,12 +65,13 @@ function connect(){
   var u=(/^localhost$/.test(location.hostname)?'ws://localhost:9001':'wss://broker.emqx.io:8084/mqtt');$('net').textContent='Đang kết nối…';
   cl=mqtt.connect(u,{clientId:cid,reconnectPeriod:2000,connectTimeout:8000,keepalive:20});
   cl.on('connect',function(){cl.subscribe(['duangua/'+room+'/s','duangua/'+room+'/a/'+cid]);send()});
+  document.addEventListener('visibilitychange',function(){if(!document.hidden&&cl){if(!cl.connected)cl.reconnect();else send()}});
   cl.on('close',function(){ok=false;show()});
   cl.on('message',function(t,b){var d;try{d=JSON.parse(b.toString())}catch(e){return}
     if(/\/s$/.test(t)){lastHost=Date.now();phase=d.f;if(d.w!==undefined&&d.w>=0)win=d.w;else win=-1;call=d.c}
-    else{ok=!!d.ok;err=d.e||'';if(d.h){horse=d.h;$('who').textContent='Bàn '+table+', ngựa số '+d.h+' '+d.n}}show()});
+    else{lastHost=Date.now();ok=!!d.ok;err=d.e||'';if(d.h){horse=d.h;$('who').textContent='Bàn '+table+', ngựa số '+d.h+' '+d.n}}show()});
 }
-var win=-1,call=-1,horse=0,err='';
+var code=room.slice(0,4).toUpperCase(),win=-1,call=-1,horse=0,err='';
 function send(){if(cl&&cl.connected)cl.publish('duangua/'+room+'/r',JSON.stringify({c:cid,b:table,v:rate()}))}
 function show(){
   var s;
@@ -82,7 +83,7 @@ function show(){
   else if(phase==='cheer')s=call+1===horse?'Cả phe hét thật to!':'Phe '+(call+1)+' đang hét';
   else s='Chờ xuất phát. Lắc thử đi!';
   $('st').textContent=s;
-  if(room){var live=Date.now()-lastHost<7000;$('net').textContent=!cl||!cl.connected?'Đang kết nối…':!live?'Đã có mạng, chưa thấy màn hình lớn':ok?'Đã nối với màn hình lớn':'Đang vào bàn…'}
+  if(room){var live=Date.now()-lastHost<7000;$('net').textContent=!cl||!cl.connected?'Đang kết nối…':!live?'Mất tín hiệu từ laptop. Hãy mở lại tab game trên laptop. Mã phòng '+code:ok?'Đã nối với màn hình lớn. Mã phòng '+code:'Đang vào bàn…'}
 }
 setInterval(function(){var r=rate();$('fill').style.width=r/8*100+'%';$('spd').textContent=r+' lần mỗi giây (tối đa 8)'+(denied?'. '+denied:'')},150);
 var k=0;setInterval(function(){k++;if(phase==='run1'||phase==='run2'||phase==='cheer'||k%3===0)send();if(k%4===0)show()},300);

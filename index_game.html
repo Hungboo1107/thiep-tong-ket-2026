@@ -2448,15 +2448,18 @@ function onRider(d){
   const o=riders.get(b);if(o&&o.c!==c&&performance.now()-o.t<8000)return re({ok:0,e:`Bàn ${b} đã có người làm nài.`});
   const fresh=!o||o.c!==c||performance.now()-o.a>5000;
   riders.set(b,{c,v:clamp(+d.v||0,0,8),t:performance.now(),a:fresh?performance.now():o.a});
+  if(performance.now()-told>1000)tell();
   if(fresh)re({ok:1,h:h+1,n:H[h].name});
 }
-const tell=()=>{if(cl?.connected)cl.publish(`duangua/${S.room}/s`,JSON.stringify({f:phase,w:winner,c:ci}))};
+let told=0;const tell=()=>{told=performance.now();if(cl?.connected)cl.publish(`duangua/${S.room}/s`,JSON.stringify({f:phase,w:winner,c:ci}))};
 function join(){
   if(!S.room){S.room=Array.from({length:8},()=>'abcdefghjkmnpqrstuvwxyz23456789'[pick(31)]).join('');save()}
   cl=mqtt.connect((/^localhost$/.test(location.hostname)?'ws://localhost:9001':'wss://broker.emqx.io:8084/mqtt'),{clientId:'m'+S.room+pick(1e6),reconnectPeriod:2000,connectTimeout:8000,keepalive:20});
   cl.on('connect',()=>{net='';cl.subscribe(`duangua/${S.room}/r`);tell()});cl.on('close',()=>{net='Chưa nối được máy chủ. Kiểm tra mạng, tắt VPN rồi đợi vài giây.'});
   cl.on('message',(t,b)=>{try{onRider(JSON.parse(b.toString()))}catch(e){}});
-  let k=0,pf='';setInterval(()=>{k++;const f=phase+winner+ci;if(f!==pf||k%5===0){pf=f;tell()}const n=[...riders.keys()].filter(live).length;$('bQr').textContent=n?`Nài ngựa: ${n} máy`:'Mời nài ngựa';$('qN').textContent=net||`${n} điện thoại đã vào`},300);
+  let k=0,pf='';const beat=()=>{k++;const f=phase+winner+ci;if(f!==pf||k%5===0){pf=f;tell()}const n=[...riders.keys()].filter(live).length;$('bQr').textContent=net?'Mất kết nối':n?`Nài ngựa: ${n} máy`:'Mời nài ngựa';$('qN').textContent=net||`${n} điện thoại đã vào. Mã phòng ${S.room.slice(0,4).toUpperCase()}`};
+  // nhịp chạy trong worker để không bị trình duyệt hãm khi tab nằm sau
+  try{const w=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),300)'],{type:'text/javascript'})));w.onmessage=beat;w.onerror=()=>setInterval(beat,300)}catch(e){setInterval(beat,300)}
 }
 $('bQr').onclick=()=>{
   const ok=/^https?:$/.test(location.protocol),u=ok?new URL('nai.html?p='+S.room,location.href).href:'';
@@ -2504,7 +2507,7 @@ function step(dt){
   if(phase==='run1'||phase==='run2'){
     const lead=Math.max(...P.map(p=>p.d)),slow=phase==='run2'&&lead>LEN-35&&winner<0?.45:1;dt*=slow;
     P.forEach((p,i)=>{
-      const tb=tb10[i],rs=[];p.rid.forEach((r,k)=>{const L=live(tb[k]);if(L)rs.push(L.v);else if(i===me&&k===0)rs.push(rate());else if(+S.sim)rs.push(clamp(r.b+Math.sin(tm*r.s+r.w)*1.8,0,8))});const avg=rs.length?rs.reduce((a,b)=>a+b)/rs.length:4;
+      const tb=tb10[i],rs=[],real=tb.some(live);p.rid.forEach((r,k)=>{const L=live(tb[k]);if(L)rs.push(L.v);else if(i===me&&k===0)rs.push(rate());else if(+S.sim&&!real)rs.push(clamp(r.b+Math.sin(tm*r.s+r.w)*1.8,0,8))});const avg=rs.length?rs.reduce((a,b)=>a+b)/rs.length:4;
       p.shake+=(avg/8-p.shake)*Math.min(1,dt*3);
       if(p.it>0&&(p.it-=dt)<=0)p.item=0;
       const luck=p.item>0?1:p.item<0?0:.5, sc=.5*p.shake+.2*p.cheer+.3*luck;
@@ -2597,20 +2600,19 @@ function draw(dt){
   P.forEach((p,i)=>{
     const h=H[i],y=top+(i+.86)*lh,run=p.v>1&&phase!=='cheer'&&phase!=='done'||winner>=0&&phase!=='done';
     p.ph+=dt*(run?13*clamp(p.v/28,.75,1.4):2);
-    const gap=cam-p.d,x=gap>0?x0-maxGap*(1-Math.exp(-gap/70)):x0-gap*U;
+    const nl=tb10[i].filter(live).length,gap=cam-p.d,x=gap>0?x0-maxGap*(1-Math.exp(-gap/70)):x0-gap*U;
     if(phase==='cheer'&&i===ci){g.fillStyle='#ffffff80';g.fillRect(0,top+i*lh,W,lh)}
     if(p.item<0)mud(x,y,s);
     if(run&&!calm){g.fillStyle='#fff1d690';for(let k=0;k<4;k++){const a=(tm*2.4+k*.25+i*.13)%1;g.beginPath();g.arc(x-96*s-a*30*s,y-a*9*s,(3+a*7)*s*(1-a*.6),0,7);g.fill()}}
     if(p.item>0){g.strokeStyle='#ffffffd0';g.lineWidth=2;for(let k=0;k<3;k++){g.beginPath();g.moveTo(x-128*s,y-(20+k*18)*s);g.lineTo(x-(165+k%2*20)*s,y-(20+k*18)*s);g.stroke()}}
-    if(x<W+130*s)horse(h,x,y,s,p.ph,run);
+    if(x<W+130*s){const hop=phase==='ready'&&nl?tb10[i].reduce((a,t)=>a+(live(t)?.v||0),0)/nl:0;horse(h,x,y-(hop?Math.abs(Math.sin(performance.now()/90))*hop*1.6*s:0),s,p.ph,run)}
     if(p.item>0)carrot(x+16*s,y-62*s,s*1.15);
     // bảng tên phe
-    const nl=tb10[i].filter(live).length;
     const py=top+i*lh+2,ph=lh-4;g.fillStyle='#560710f0';g.beginPath();g.roundRect(-8,py,pw+8,ph,8);g.fill();
     if(i===me){g.strokeStyle='#ffc83d';g.lineWidth=3;g.stroke()}
     const r=Math.min(ph*.4,wide?20:14),cx=wide?r+7:pw/2-1;g.fillStyle=h.c;g.beginPath();g.arc(cx,py+ph/2,r,0,7);g.fill();
     g.fillStyle=h.t;g.font=`${r*1.15}px Bungee,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(h.n,cx,py+ph/2+1);
-    if(wide){const f=clamp(ph*.36,11,19),mx=pw-cx-r-14;g.textAlign='left';g.fillStyle='#fff1d6';g.font=`700 ${f}px "Be Vietnam Pro",sans-serif`;g.fillText(h.name,cx+r+8,py+ph*.27,mx);g.font=`${f*.86}px "Be Vietnam Pro",sans-serif`;g.fillText(nl?nl+' máy đã vào':labels[i],cx+r+8,py+ph*.6,mx);
+    if(wide){const f=clamp(ph*.36,11,19),mx=pw-cx-r-14;g.textAlign='left';g.fillStyle='#fff1d6';g.font=`700 ${f}px "Be Vietnam Pro",sans-serif`;g.fillText(h.name,cx+r+8,py+ph*.27,mx);g.font=`${f*.86}px "Be Vietnam Pro",sans-serif`;g.fillText(nl?`${nl} máy, ${Math.round(tb10[i].reduce((a,t)=>a+(live(t)?.v||0),0)/nl)} lắc/giây`:labels[i],cx+r+8,py+ph*.6,mx);
       if(phase[0]==='r'&&phase!=='ready'){g.fillStyle='#a31a28';g.fillRect(cx+r+8,py+ph*.84,mx,4);g.fillStyle='#ffc83d';g.fillRect(cx+r+8,py+ph*.84,mx*p.shake,4)}}
     if(phase==='cheer'&&i<=ci){const bx=W*(wide?.84:.7),bw=W-bx-12,v=i===ci?p.lvl:p.cheer;g.fillStyle='#560710';g.beginPath();g.roundRect(bx,y-lh*.62,bw,lh*.5,6);g.fill();g.fillStyle=i===ci?'#ffc83d':'#ff8a4c';g.beginPath();g.roundRect(bx,y-lh*.62,bw*v,lh*.5,6);g.fill();g.fillStyle='#fff';g.font=`700 ${clamp(lh*.36,11,20)}px "Be Vietnam Pro",sans-serif`;g.textAlign='right';g.lineWidth=3;g.strokeStyle='#560710';const tx=Math.round(v*100);g.strokeText(tx,W-18,y-lh*.36);g.fillText(tx,W-18,y-lh*.36)}
   });
